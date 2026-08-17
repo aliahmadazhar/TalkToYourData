@@ -1,0 +1,9 @@
+# Business term -> definition / field mapping.
+# Populated by scripts/run_profiling.py + scripts/review_draft.py. Empty
+# stub for now — hand-edit freely during dev.
+#
+# Example shape:
+# active customer:
+#   definition: A customer with at least one order in the last 90 days
+#   maps_to: customer.id where exists(order.customer_id, order.date > now() - 90d)
+#   source_saved_search: Active Customers

@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TalkToYourData</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #1a1a1a;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --bubble-user: #2563eb;
+      --bubble-user-fg: #ffffff;
+      --bubble-assistant: #f3f4f6;
+      --bubble-assistant-fg: #1a1a1a;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --ok: #16a34a;
+      --panel: #f9fafb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1115;
+        --fg: #e6e6e6;
+        --muted: #9ca3af;
+        --border: #2a2d34;
+        --bubble-assistant: #1c1f26;
+        --bubble-assistant-fg: #e6e6e6;
+        --panel: #161920;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 15px; font-weight: 600; margin: 0; }
+    nav { display: flex; gap: 4px; }
+    nav button {
+      background: none;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    nav button.active { background: var(--panel); color: var(--fg); font-weight: 600; }
+    #status { font-size: 12px; color: var(--muted); }
+
+    .tab { flex: 1; overflow: hidden; display: none; flex-direction: column; }
+    .tab.active { display: flex; }
+
+    /* Chat tab */
+    #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 70%; padding: 10px 14px; border-radius: 14px; line-height: 1.4; white-space: pre-wrap; font-size: 14px; }
+    .msg.user { align-self: flex-end; background: var(--bubble-user); color: var(--bubble-user-fg); border-bottom-right-radius: 4px; }
+    .msg.assistant { align-self: flex-start; background: var(--bubble-assistant); color: var(--bubble-assistant-fg); border-bottom-left-radius: 4px; }
+    .msg.system { align-self: center; color: var(--muted); font-size: 12px; font-style: italic; background: none; padding: 2px; }
+    form#composer { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+    input[type=text], input[type=password] {
+      flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--fg); font-size: 14px; width: 100%;
+    }
+    button.primary { padding: 10px 18px; border-radius: 10px; border: none; background: var(--accent); color: white; font-size: 14px; cursor: pointer; }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.small { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 12px; cursor: pointer; }
+    button.small.approve { border-color: var(--ok); color: var(--ok); }
+    button.small.decline { border-color: var(--danger); color: var(--danger); }
+
+    /* Connections + Profiling tabs */
+    .panel-body { flex: 1; overflow-y: auto; padding: 20px; max-width: 640px; }
+    .panel-body h2 { font-size: 14px; margin: 0 0 4px; }
+    .panel-body p.hint { color: var(--muted); font-size: 12px; margin: 0 0 16px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge.connected { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+    .badge.disconnected { background: color-mix(in srgb, var(--muted) 20%, transparent); color: var(--muted); }
+    #profilingLog {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap;
+      height: 220px; overflow-y: auto; margin: 12px 0;
+    }
+    .draft-entry { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    .draft-entry .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .draft-entry .key { font-weight: 600; font-size: 13px; }
+    .draft-entry .category { color: var(--muted); font-size: 11px; }
+    .draft-entry pre { background: var(--panel); padding: 8px; border-radius: 8px; font-size: 11px; overflow-x: auto; margin: 4px 0; }
+    .draft-entry .actions { display: flex; gap: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>TalkToYourData</h1>
+    <nav>
+      <button data-tab="chat" class="active">Chat</button>
+      <button data-tab="connections">Connections</button>
+      <button data-tab="profiling">Profiling &amp; Review</button>
+    </nav>
+    <span id="status">connecting…</span>
+  </header>
+
+  <div id="chat" class="tab active">
+    <div id="messages"></div>
+    <form id="composer">
+      <input type="text" id="input" placeholder="Ask a question about your NetSuite data…" autocomplete="off" />
+      <button type="submit" class="primary" id="send">Send</button>
+    </form>
+  </div>
+
+  <div id="connections" class="tab">
+    <div class="panel-body">
+      <h2>NetSuite <span id="netsuiteBadge" class="badge disconnected">not connected</span></h2>
+      <p class="hint">
+        From NetSuite: Setup → enable the AI Connector Service / MCP Standard
+        Tools SuiteApp for a role → register an OAuth client. Paste the
+        resulting values below.
+      </p>
+      <form id="netsuiteForm">
+        <div class="field"><label>MCP URL</label><input type="text" id="ns_mcp_url" required /></div>
+        <div class="field"><label>Access token</label><input type="password" id="ns_access_token" required /></div>
+        <div class="field"><label>Refresh token (optional)</label><input type="password" id="ns_refresh_token" /></div>
+        <div class="field"><label>Token endpoint (optional, needed for auto-refresh)</label><input type="text" id="ns_token_endpoint" /></div>
+        <div class="field"><label>Client ID (optional)</label><input type="text" id="ns_client_id" /></div>
+        <div class="field"><label>Client secret (optional)</label><input type="password" id="ns_client_secret" /></div>
+        <button type="submit" class="primary">Connect NetSuite</button>
+      </form>
+      <p id="netsuiteMessage" class="hint"></p>
+    </div>
+  </div>
+
+  <div id="profiling" class="tab">
+    <div class="panel-body">
+      <h2>Profile NetSuite</h2>
+      <p class="hint">
+        Runs discovery against the connected NetSuite MCP server (record
+        structure, existing saved searches, sampled data) and drafts
+        semantic-layer entries. Nothing here is used to answer chat
+        questions until you review and approve it below.
+      </p>
+      <button id="startProfilingBtn" class="primary">Start profiling run</button>
+      <div id="profilingLog"></div>
+
+      <h2 style="margin-top:24px;">Review drafts</h2>
+      <p class="hint">Approve merges an entry into the live semantic layer; decline discards it.</p>
+      <button id="refreshDraftsBtn" class="small">Refresh</button>
+      <div id="draftList"></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- tab switching ----------
+    document.querySelectorAll("nav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "connections") refreshNetSuiteStatus();
+        if (btn.dataset.tab === "profiling") { refreshNetSuiteStatus(); refreshDrafts(); }
+      });
+    });
+
+    // ---------- chat ----------
+    const messagesEl = document.getElementById("messages");
+    const statusEl = document.getElementById("status");
+    const form = document.getElementById("composer");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+    let sessionId = null;
+    let currentAssistantBubble = null;
+
+    function addMessage(container, role, text) {
+      const el = document.createElement("div");
+      el.className = "msg " + role;
+      el.textContent = text;
+      container.appendChild(el);
+      container.scrollTop = container.scrollHeight;
+      return el;
+    }
+
+    function appendToAssistantBubble(text) {
+      if (!currentAssistantBubble) currentAssistantBubble = addMessage(messagesEl, "assistant", "");
+      currentAssistantBubble.textContent += text;
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function handleChatEvent(event) {
+      switch (event.type) {
+        case "agent.message":
+          for (const block of event.content || []) if (block.type === "text") appendToAssistantBubble(block.text);
+          break;
+        case "agent.thread_message_sent":
+          addMessage(messagesEl, "system", `delegating to ${event.to_agent_name || "subagent"}…`);
+          break;
+        case "agent.custom_tool_use":
+          addMessage(messagesEl, "system", `looking up: ${event.name}(${JSON.stringify(event.input)})`);
+          break;
+        case "session.status_idle":
+          if (!event.stop_reason || event.stop_reason.type !== "requires_action") {
+            currentAssistantBubble = null;
+            sendBtn.disabled = false;
+          }
+          break;
+        case "session.error":
+          addMessage(messagesEl, "system", `error: ${JSON.stringify(event.error)}`);
+          sendBtn.disabled = false;
+          break;
+        case "session.status_terminated":
+          statusEl.textContent = "session ended";
+          sendBtn.disabled = true;
+          break;
+        case "backend.stream_error":
+          addMessage(messagesEl, "system", `stream error: ${event.message}`);
+          break;
+      }
+    }
+
+    async function createChatSession() {
+      statusEl.textContent = "starting session…";
+      const res = await fetch("/api/chat/sessions", { method: "POST" });
+      if (!res.ok) { statusEl.textContent = "failed to start (see Connections/setup)"; return; }
+      const data = await res.json();
+      sessionId = data.session_id;
+      statusEl.textContent = "connected";
+      const source = new EventSource(`/api/chat/sessions/${sessionId}/stream`);
+      source.onmessage = (e) => handleChatEvent(JSON.parse(e.data));
+      source.onerror = () => { statusEl.textContent = "stream disconnected"; };
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text || !sessionId) return;
+      addMessage(messagesEl, "user", text);
+      input.value = "";
+      sendBtn.disabled = true;
+      await fetch(`/api/chat/sessions/${sessionId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+    });
+
+    createChatSession();
+
+    // ---------- connections ----------
+    async function refreshNetSuiteStatus() {
+      const badge = document.getElementById("netsuiteBadge");
+      try {
+        const res = await fetch("/api/connections/netsuite");
+        const data = await res.json();
+        badge.textContent = data.connected ? "connected" : "not connected";
+        badge.className = "badge " + (data.connected ? "connected" : "disconnected");
+        document.getElementById("startProfilingBtn").disabled = !data.connected;
+      } catch {
+        badge.textContent = "unknown";
+      }
+    }
+
+    document.getElementById("netsuiteForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById("netsuiteMessage");
+      msgEl.textContent = "connecting…";
+      const body = {
+        mcp_url: document.getElementById("ns_mcp_url").value,
+        access_token: document.getElementById("ns_access_token").value,
+        refresh_token: document.getElementById("ns_refresh_token").value || null,
+        token_endpoint: document.getElementById("ns_token_endpoint").value || null,
+        client_id: document.getElementById("ns_client_id").value || null,
+        client_secret: document.getElementById("ns_client_secret").value || null,
+      };
+      try {
+        const res = await fetch("/api/connections/netsuite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) { msgEl.textContent = "error: " + (data.detail || res.status); return; }
+        msgEl.textContent = "connected.";
+        refreshNetSuiteStatus();
+      } catch (err) {
+        msgEl.textContent = "error: " + err;
+      }
+    });
+
+    // ---------- profiling ----------
+    const profilingLog = document.getElementById("profilingLog");
+    function logProfiling(text) {
+      profilingLog.textContent += text;
+      profilingLog.scrollTop = profilingLog.scrollHeight;
+    }
+
+    document.getElementById("startProfilingBtn").addEventListener("click", async () => {
+      profilingLog.textContent = "";
+      const btn = document.getElementById("startProfilingBtn");
+      btn.disabled = true;
+      let res;
+      try {
+        res = await fetch("/api/profiling/runs", { method: "POST" });
+      } catch (err) {
+        logProfiling("failed to start: " + err);
+        btn.disabled = false;
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        logProfiling("failed to start: " + (data.detail || res.status));
+        btn.disabled = false;
+        return;
+      }
+      logProfiling(`session ${data.session_id} started…\n\n`);
+      const source = new EventSource(`/api/chat/sessions/${data.session_id}/stream`);
+      source.onmessage = (e) => {
+        const event = JSON.parse(e.data);
+        if (event.type === "agent.message") {
+          for (const block of event.content || []) if (block.type === "text") logProfiling(block.text);
+        } else if (event.type === "agent.custom_tool_use") {
+          logProfiling(`\n[tool: ${event.name}(${JSON.stringify(event.input)})]\n`);
+        } else if (event.type === "span.outcome_evaluation_end") {
+          logProfiling(`\n\n[grader: ${event.result}] ${event.explanation}\n`);
+        } else if (event.type === "session.status_terminated" || event.type === "backend.stream_closed") {
+          logProfiling("\n\n[done]");
+          source.close();
+          btn.disabled = false;
+          refreshDrafts();
+        } else if (event.type === "session.error" || event.type === "backend.stream_error") {
+          logProfiling(`\n[error: ${JSON.stringify(event.error || event.message)}]`);
+        }
+      };
+      source.onerror = () => { logProfiling("\n[stream disconnected]"); btn.disabled = false; };
+    });
+
+    async function refreshDrafts() {
+      const listEl = document.getElementById("draftList");
+      listEl.textContent = "loading…";
+      const res = await fetch("/api/semantic-layer/draft");
+      const data = await res.json();
+      listEl.textContent = "";
+      const pending = data.pending || {};
+      const categories = Object.keys(pending);
+      if (categories.length === 0) {
+        listEl.textContent = "Nothing pending review.";
+        return;
+      }
+      for (const category of categories) {
+        for (const [key, diff] of Object.entries(pending[category])) {
+          const entry = document.createElement("div");
+          entry.className = "draft-entry";
+          entry.innerHTML = `
+            <div class="head">
+              <span><span class="key">${key}</span> <span class="category">${category}</span></span>
+            </div>
+            ${diff.live !== null ? `<div>current (live):</div><pre>${escapeHtml(JSON.stringify(diff.live, null, 2))}</pre>` : ""}
+            <div>draft:</div><pre>${escapeHtml(JSON.stringify(diff.draft, null, 2))}</pre>
+            <div class="actions">
+              <button class="small approve">Approve</button>
+              <button class="small decline">Decline</button>
+            </div>
+          `;
+          entry.querySelector(".approve").addEventListener("click", () => reviewDraft(category, key, "approve"));
+          entry.querySelector(".decline").addEventListener("click", () => reviewDraft(category, key, "decline"));
+          listEl.appendChild(entry);
+        }
+      }
+    }
+
+    async function reviewDraft(category, key, action) {
+      await fetch(`/api/semantic-layer/draft/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, key }),
+      });
+      refreshDrafts();
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    document.getElementById("refreshDraftsBtn").addEventListener("click", refreshDrafts);
+  </script>
+</body>
+</html>

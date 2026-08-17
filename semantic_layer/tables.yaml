@@ -1,0 +1,11 @@
+# Table/column definitions, types, descriptions, relationships.
+# Populated by scripts/run_profiling.py + scripts/review_draft.py (see
+# agents_config.py for the profiling methodology). Empty stub for now —
+# hand-edit freely during dev.
+#
+# Example shape:
+# customer:
+#   description: NetSuite customer records
+#   columns:
+#     id: {type: integer, description: internal NetSuite ID}
+#     companyname: {type: string, description: display name}

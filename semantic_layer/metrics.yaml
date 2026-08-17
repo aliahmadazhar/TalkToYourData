@@ -1,0 +1,10 @@
+# Business metric name -> formula/definition.
+# Populated by scripts/run_profiling.py + scripts/review_draft.py. Empty
+# stub for now — hand-edit freely during dev.
+#
+# Example shape:
+# ARR:
+#   definition: Annual recurring revenue
+#   formula: SUM(subscription.mrr) * 12
+#   notes: excludes one-time fees and test accounts
+#   source_saved_search: ARR Report
